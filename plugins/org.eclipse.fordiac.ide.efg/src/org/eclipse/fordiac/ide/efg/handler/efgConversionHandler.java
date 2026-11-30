@@ -6,6 +6,8 @@ import org.eclipse.core.commands.AbstractHandler;
 import org.eclipse.core.commands.ExecutionEvent;
 import org.eclipse.core.commands.ExecutionException;
 import org.eclipse.core.runtime.ILog;
+import org.eclipse.elk.graph.ElkNode;
+import org.eclipse.fordiac.ide.efg.graph.EFGBuilder;
 import org.eclipse.fordiac.ide.efg.view.EFGView;
 import org.eclipse.fordiac.ide.model.libraryElement.Application;
 import org.eclipse.fordiac.ide.model.libraryElement.FBNetwork;
@@ -19,6 +21,8 @@ public class efgConversionHandler extends AbstractHandler {
 	public Object execute(ExecutionEvent event) throws ExecutionException {
 		Optional<FBNetwork> fbNetwork = getFBNetwork(event);
 		if(fbNetwork.isEmpty()) return null;
+		
+		ElkNode efg = EFGBuilder.build(fbNetwork.get());//build elk graph from fbNetwork
 		 
 		try {
 			EFGView view = (EFGView) HandlerUtil.getActiveWorkbenchWindowChecked(event).getActivePage().showView(EFGView.ID);  //open view
