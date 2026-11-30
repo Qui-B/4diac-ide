@@ -40,5 +40,14 @@
             name="EFG">
       </command>
    </extension>
+   <extension
+         point="org.eclipse.ui.views">
+      <view
+            class="org.eclipse.fordiac.ide.efg.view.EFGView"
+            id="org.eclipse.fordiac.ide.efg.view.EFGView"
+            name="Event Flow Graph"
+            restorable="true">
+      </view>
+   </extension>
 
 </plugin>

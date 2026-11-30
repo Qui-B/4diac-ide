@@ -5,13 +5,12 @@ import java.util.Optional;
 import org.eclipse.core.commands.AbstractHandler;
 import org.eclipse.core.commands.ExecutionEvent;
 import org.eclipse.core.commands.ExecutionException;
-import org.eclipse.core.commands.IHandler;
-import org.eclipse.core.commands.IHandlerListener;
 import org.eclipse.core.runtime.ILog;
+import org.eclipse.fordiac.ide.efg.view.EFGView;
 import org.eclipse.fordiac.ide.model.libraryElement.Application;
 import org.eclipse.fordiac.ide.model.libraryElement.FBNetwork;
-import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.viewers.IStructuredSelection;
+import org.eclipse.ui.PartInitException;
 import org.eclipse.ui.handlers.HandlerUtil;
 
 public class efgConversionHandler extends AbstractHandler {
@@ -21,7 +20,12 @@ public class efgConversionHandler extends AbstractHandler {
 		Optional<FBNetwork> fbNetwork = getFBNetwork(event);
 		if(fbNetwork.isEmpty()) return null;
 		 
-		
+		try {
+			EFGView view = (EFGView) HandlerUtil.getActiveWorkbenchWindowChecked(event).getActivePage().showView(EFGView.ID);  //open view
+			
+		} catch (final PartInitException e) {
+			ILog.get().error("Could not open the Event Flow Graph view", e);
+		}
 		return null;
 	}
 	
