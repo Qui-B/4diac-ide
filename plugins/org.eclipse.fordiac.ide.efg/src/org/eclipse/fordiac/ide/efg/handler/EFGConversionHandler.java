@@ -15,15 +15,15 @@ import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.ui.PartInitException;
 import org.eclipse.ui.handlers.HandlerUtil;
 
-public class efgConversionHandler extends AbstractHandler {
+public class EFGConversionHandler extends AbstractHandler {
 
 	@Override
 	public Object execute(ExecutionEvent event) throws ExecutionException {
 		Optional<FBNetwork> fbNetwork = getFBNetwork(event);
 		if(fbNetwork.isEmpty()) return null;
 		
-		ElkNode efg = EFGBuilder.build(fbNetwork.get());//build elk graph from fbNetwork
-		 
+		ElkNode efg = EFGBuilder.build(fbNetwork.get());//build elk-efg graph from fbNetwork
+		
 		try {
 			EFGView view = (EFGView) HandlerUtil.getActiveWorkbenchWindowChecked(event).getActivePage().showView(EFGView.ID);  //open view
 			
