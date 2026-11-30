@@ -28,7 +28,7 @@ public class EFGConversionHandler extends AbstractHandler {
 		
 		try {
 			EFGView view = (EFGView) HandlerUtil.getActiveWorkbenchWindowChecked(event).getActivePage().showView(EFGView.ID);  //open view
-			
+			view.displayGraph(efg); //display the elk graph
 		} catch (final PartInitException e) {
 			ILog.get().error("Could not open the Event Flow Graph view", e);
 		}
