@@ -1,5 +1,6 @@
 package org.eclipse.fordiac.ide.efg.graph;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +56,63 @@ public class EFGBuilder {
 	}
 	
 
+	
+	
+	private static ElkNode createFBNode(BlockFBNetworkElement fbElement) {
+		ElkNode node = ElkGraphUtil.createNode(null);
+		
+		ElkGraphUtil.createLabel(fbElement.getName(), node); //label the node
+		Ports ports = createPorts(node, fbElement);
+		
+		switch(fbElement.getType()) {  //edge creation
+		case BasicFBType bfb: 
+			//TODO
+			break;
+		case SimpleFBType sfb:
+			ElkGraphUtil.createSimpleEdge(ports.InputPorts.getFirst(), ports.InputPorts.getFirst());
+			break;
+		case CompositeFBType cfb:
+			//TODO
+			break;
+		case ServiceInterfaceFBType sifb:
+			//TODO
+			break;
+		default:
+			break;
+		};
+		
+		return node;
+	}
+	
+	
+	//==Helper Methods==
+	record Ports(List<ElkPort> InputPorts, List<ElkPort> OutputPorts) {}
+	
+	private static Ports createPorts(ElkNode targetNode, BlockFBNetworkElement fbElement) {
+		EList<Event> eventInputs = fbElement.getTypeInterface().getEventInputs(); //simple block only has one input port
+		EList<Event> eventOutputs = fbElement.getTypeInterface().getEventOutputs(); //simple block only has one output port
+		ArrayList<ElkPort> inputPorts = new ArrayList<>();
+		ArrayList<ElkPort> outputPorts = new ArrayList<>();
+		for (final Event event : eventInputs) {
+			final ElkPort inputPort = ElkGraphUtil.createPort(targetNode);
+			inputPort.setIdentifier(event.getName());
+			inputPort.setProperty(CoreOptions.PORT_SIDE, PortSide.WEST);
+			inputPort.setProperty(CoreOptions.PORT_ALIGNMENT_WEST, PortAlignment.DISTRIBUTED);
+			
+			inputPorts.add(inputPort);
+		}
+		for (final Event event : eventOutputs) {
+			final ElkPort outputPort = ElkGraphUtil.createPort(targetNode);
+			outputPort.setIdentifier(event.getName());
+			outputPort.setProperty(CoreOptions.PORT_SIDE, PortSide.EAST);
+			outputPort.setProperty(CoreOptions.PORT_ALIGNMENT_EAST, PortAlignment.DISTRIBUTED);
+			
+			outputPorts.add(outputPort);
+		}
+		
+		return new Ports(inputPorts, outputPorts);
+	}
+	
 	private static ElkPort findPort(ElkNode node, String portName) {
 		if (node == null) {
 			return null;
@@ -65,37 +123,14 @@ public class EFGBuilder {
 				.orElse(null);
 	}
 	
-	private static ElkNode createFBNode(BlockFBNetworkElement fbElement) {
-		return switch(fbElement.getType()) {
-		case BasicFBType bfb -> null;
-		case SimpleFBType sfb -> createSimpleFBNode(fbElement);
-		case CompositeFBType cfb -> null; //TODO
-		case ServiceInterfaceFBType sifb -> null;
-		default -> null;
-		};
-	}
-
 	
-	private static ElkNode createSimpleFBNode(BlockFBNetworkElement fbElement) {
-		ElkNode sfbNode = ElkGraphUtil.createNode(null);
-		ElkGraphUtil.createLabel(fbElement.getName(), sfbNode); //label the group node
-		
-		EList<Event> eventInputs = fbElement.getTypeInterface().getEventInputs(); //simple block only has one input port
-		EList<Event> eventOutputs = fbElement.getTypeInterface().getEventOutputs(); //simple block only has one output port
-		for (final Event event : eventInputs) {
-			final ElkPort inputPort = ElkGraphUtil.createPort(sfbNode);
-			inputPort.setIdentifier(event.getName());
-			inputPort.setProperty(CoreOptions.PORT_SIDE, PortSide.WEST);
-			inputPort.setProperty(CoreOptions.PORT_ALIGNMENT_WEST, PortAlignment.DISTRIBUTED);
-		}
-		for (final Event event : eventOutputs) {
-			final ElkPort outputPort = ElkGraphUtil.createPort(sfbNode);
-			outputPort.setIdentifier(event.getName());
-			outputPort.setProperty(CoreOptions.PORT_SIDE, PortSide.EAST);
-			outputPort.setProperty(CoreOptions.PORT_ALIGNMENT_EAST, PortAlignment.DISTRIBUTED);
-		}
-		
-		return sfbNode;
-	}
+	
+	
+	
+	
+	
+	
+	
+	
 	
 }
