@@ -31,11 +31,8 @@ public class EFGBuilder {
 		List<BlockFBNetworkElement> FBelements = fbNetwork.getBlockFBNetworkElements().toList();
 		for(BlockFBNetworkElement FBelement : FBelements) {  //create elknode for each block in the network
 			//TODO  adapt for different blocks
-			ElkNode fbNode =  createFBNode(FBelement);
-			if (fbNode != null) {
-				fbNode.setParent(graph);
-				nodes.put(FBelement, fbNode);
-			}
+			ElkNode node = createFBNode(graph, FBelement);
+			nodes.put(FBelement, node);
 		}
 		
 		List<EventConnection> FBedges = fbNetwork.getEventConnections();
@@ -58,8 +55,8 @@ public class EFGBuilder {
 
 	
 	
-	private static ElkNode createFBNode(BlockFBNetworkElement fbElement) {
-		ElkNode node = ElkGraphUtil.createNode(null);
+	private static ElkNode createFBNode(ElkNode graph, BlockFBNetworkElement fbElement) {
+		ElkNode node = ElkGraphUtil.createNode(graph); //assign to graph here to ensure inner edges get assigned correctly
 		
 		ElkGraphUtil.createLabel(fbElement.getName(), node); //label the node
 		Ports ports = createPorts(node, fbElement);
@@ -69,7 +66,7 @@ public class EFGBuilder {
 			//TODO
 			break;
 		case SimpleFBType sfb:
-			ElkGraphUtil.createSimpleEdge(ports.InputPorts.getFirst(), ports.InputPorts.getFirst());
+			ElkGraphUtil.createSimpleEdge(ports.InputPorts.getFirst(), ports.OutputPorts.getFirst());
 			break;
 		case CompositeFBType cfb:
 			//TODO
@@ -80,7 +77,6 @@ public class EFGBuilder {
 		default:
 			break;
 		};
-		
 		return node;
 	}
 	
