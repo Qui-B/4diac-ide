@@ -46,6 +46,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.StreamSupport;
 
+import org.eclipse.emf.common.util.URI;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.EStructuralFeature;
 import org.eclipse.emf.ecore.resource.Resource;
@@ -76,7 +77,6 @@ import org.eclipse.fordiac.ide.model.libraryElement.VarDeclaration;
 import org.eclipse.fordiac.ide.model.value.NumericValueConverter;
 import org.eclipse.fordiac.ide.structuredtextcore.Messages;
 import org.eclipse.fordiac.ide.structuredtextcore.converter.STStringValueConverter;
-import org.eclipse.fordiac.ide.structuredtextcore.resource.LibraryElementXtextResource;
 import org.eclipse.fordiac.ide.structuredtextcore.resource.STCoreResource;
 import org.eclipse.fordiac.ide.structuredtextcore.scoping.STStandardFunctionProvider;
 import org.eclipse.fordiac.ide.structuredtextcore.stcore.STArrayAccessExpression;
@@ -98,6 +98,7 @@ import org.eclipse.fordiac.ide.structuredtextcore.stcore.STExpressionSource;
 import org.eclipse.fordiac.ide.structuredtextcore.stcore.STFeatureExpression;
 import org.eclipse.fordiac.ide.structuredtextcore.stcore.STForStatement;
 import org.eclipse.fordiac.ide.structuredtextcore.stcore.STIfStatement;
+import org.eclipse.fordiac.ide.structuredtextcore.stcore.STInitializerExpressionSource;
 import org.eclipse.fordiac.ide.structuredtextcore.stcore.STMemberAccessExpression;
 import org.eclipse.fordiac.ide.structuredtextcore.stcore.STMultibitPartialExpression;
 import org.eclipse.fordiac.ide.structuredtextcore.stcore.STNumericLiteral;
@@ -208,14 +209,14 @@ public class STCoreValidator extends AbstractSTCoreValidator {
 	private void checkRangeOnValidity(final STExpression expression) {
 		if (expression instanceof final STBinaryExpression subRangeExpression) {
 			final DataType leftType = (DataType) subRangeExpression.getLeft().getResultType();
-			if (!(leftType instanceof AnyIntType)) {
+			if (leftType != null && !(leftType instanceof AnyIntType)) {
 				error(MessageFormat.format(Messages.STCoreValidator_IndexRangeTypeInvalid, leftType.getName()),
 						subRangeExpression, STCorePackage.Literals.ST_BINARY_EXPRESSION__LEFT, INDEX_RANGE_TYPE_INVALID,
 						leftType.getName());
 				// Currently we can only process literals
 			}
 			final DataType rightType = (DataType) subRangeExpression.getRight().getResultType();
-			if (!(rightType instanceof AnyIntType)) {
+			if (rightType != null && !(rightType instanceof AnyIntType)) {
 				error(MessageFormat.format(Messages.STCoreValidator_IndexRangeTypeInvalid, rightType.getName()),
 						subRangeExpression, STCorePackage.Literals.ST_BINARY_EXPRESSION__RIGHT,
 						INDEX_RANGE_TYPE_INVALID, rightType.getName());
@@ -810,7 +811,8 @@ public class STCoreValidator extends AbstractSTCoreValidator {
 		final var type = (DataType) expression.getResultType();
 		final var expectedType = STCoreUtil.getExpectedType(expression);
 		if (!isNumericValueValid(type, expression.getValue())) {
-			error(MessageFormat.format(Messages.STCoreValidator_Invalid_Literal, type.getName(),
+			error(MessageFormat.format(Messages.STCoreValidator_Invalid_Literal,
+					type != null ? type.getName() : Messages.STCoreValidator_Numeric,
 					NumericValueConverter.INSTANCE.toString(expression.getValue())),
 					STCorePackage.Literals.ST_NUMERIC_LITERAL__VALUE, INVALID_NUMERIC_LITERAL);
 		} else if (expectedType instanceof final DataType expectedDataType
@@ -1106,15 +1108,16 @@ public class STCoreValidator extends AbstractSTCoreValidator {
 		if (featureExpression.isCall()) {
 			return IsAssignableResult.CALL_NOT_ASSIGNABLE;
 		}
+		if (isContainedInExpressionSource(featureExpression)) {
+			return IsAssignableResult.EXPRESSION_NOT_ASSIGNABLE;
+		}
 		final var feature = featureExpression.getFeature();
 		if (feature instanceof VarDeclaration) {
 			if (feature.eContainmentFeature() == LibraryElementPackage.Literals.BASE_FB_TYPE__INTERNAL_CONST_VARS) {
 				return IsAssignableResult.CONST_NOT_ASSIGNABLE;
 			}
 			if (feature.eContainmentFeature() == LibraryElementPackage.Literals.INTERFACE_LIST__INPUT_VARS
-					&& featureExpression.eResource() instanceof final LibraryElementXtextResource libResource
-					&& EcoreUtil2.getContainerOfType(feature, LibraryElement.class) == libResource
-							.getInternalLibraryElement()) {
+					&& isSameUri(feature.eResource(), featureExpression.eResource())) {
 				return IsAssignableResult.INPUT_NOT_ASSIGNABLE;
 			}
 		} else if (feature instanceof final STVarDeclaration varDeclaration
@@ -1128,6 +1131,24 @@ public class STCoreValidator extends AbstractSTCoreValidator {
 			}
 		}
 		return IsAssignableResult.ASSIGNABLE;
+	}
+
+	private static boolean isContainedInExpressionSource(final EObject object) {
+		final STSource source = EcoreUtil2.getContainerOfType(object, STSource.class);
+		return source instanceof STExpressionSource || source instanceof STInitializerExpressionSource;
+	}
+
+	private static boolean isSameUri(final Resource resource, final Resource other) {
+		if (resource == null || other == null) {
+			return false;
+		}
+		if (resource == other) {
+			return true;
+		}
+		final URI resourceUri = resource.getURI();
+		final URI otherUri = other.getURI();
+		return resourceUri != null && otherUri != null
+				&& resourceUri.trimFragment().trimQuery().equals(otherUri.trimFragment().trimQuery());
 	}
 
 	private static IsAssignableResult isBuiltinFeatureExpressionAssignable(
@@ -1145,6 +1166,8 @@ public class STCoreValidator extends AbstractSTCoreValidator {
 		ASSIGNABLE(Severity.IGNORE, null, null),
 		NOT_ASSIGNABLE(Severity.ERROR, VALUE_NOT_ASSIGNABLE, Messages.STCoreValidator_Assignment_Invalid_Left_Side),
 		CALL_NOT_ASSIGNABLE(Severity.ERROR, VALUE_NOT_ASSIGNABLE, Messages.STCoreValidator_CallsCannotBeAssignedTo),
+		EXPRESSION_NOT_ASSIGNABLE(Severity.ERROR, VALUE_NOT_ASSIGNABLE,
+				Messages.STCoreValidator_AssignmentInExpression),
 		CONST_NOT_ASSIGNABLE(Severity.ERROR, VALUE_NOT_ASSIGNABLE, Messages.STCoreValidator_ConstantsCannotBeAssigned),
 		INPUT_NOT_ASSIGNABLE(Severity.ERROR, VALUE_NOT_ASSIGNABLE, Messages.STCoreValidator_InputsCannotBeAssigned);
 
