@@ -24,6 +24,6 @@ public class EFGView extends ViewPart {
 	}
 
 	public void displayGraph(ElkNode graph) {
-		canvas.setContents(EFGRenderer.buildGraph(graph));
+		canvas.setContents(EFGRenderer.buildNodeFig(graph));
 	}
 }

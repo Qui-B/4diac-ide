@@ -9,6 +9,7 @@ import org.eclipse.draw2d.LineBorder;
 import org.eclipse.draw2d.PolygonDecoration;
 import org.eclipse.draw2d.PolylineConnection;
 import org.eclipse.draw2d.XYLayout;
+import org.eclipse.draw2d.geometry.Point;
 import org.eclipse.draw2d.geometry.PointList;
 import org.eclipse.draw2d.geometry.Rectangle;
 import org.eclipse.elk.graph.ElkBendPoint;
@@ -25,36 +26,50 @@ public class EFGRenderer {
 	private static final IClippingStrategy LARGE_CLIP = childFigure -> new Rectangle[] { //required so ports outside of nodes are not clipped away
 			new Rectangle(-CLIP_EXTENT, -CLIP_EXTENT, 2 * CLIP_EXTENT, 2 * CLIP_EXTENT) };
 	
-	public static Figure buildGraph(ElkNode root) {
-		Figure graphFig = new Figure();
-		graphFig.setLayoutManager(new XYLayout());
-		graphFig.setClippingStrategy(LARGE_CLIP);
-		graphFig.setOpaque(true);
-		graphFig.setBackgroundColor(ColorConstants.white);
-
+	static Figure buildNodeFig(ElkNode node) {
+		final Figure nodeFig = new Figure();
+		nodeFig.setLayoutManager(new XYLayout());
+		nodeFig.setClippingStrategy(LARGE_CLIP);
+		nodeFig.setOpaque(true);
+		nodeFig.setBackgroundColor(ColorConstants.white);
 		
-		for (ElkNode topNode : root.getChildren()) {
-			graphFig.add(buildNodeFig(topNode), getBounds(topNode));
+		if(node.getParent()  != null) { //skip drawing of root container
+			nodeFig.setBorder(new LineBorder(ColorConstants.black, 1));
+			for (ElkLabel label : node.getLabels()) {
+				Figure labelFig = createLabelFig(label);
+				nodeFig.add(labelFig, getBounds(label));
+			}
+			for (ElkPort port : node.getPorts()) {
+				Figure portFig = createPortFig();
+				nodeFig.add(portFig, getBounds(port));
+			}
 		}
-		for (ElkEdge outherEdge : root.getContainedEdges()) { //outher edges between functionblocks
-			graphFig.add(createEdge(outherEdge));
+		for(ElkNode childNode : node.getChildren()) {
+			Figure childNodeFig = buildNodeFig(childNode);
+			nodeFig.add(childNodeFig, getBounds(childNode));
 		}
-
-		return graphFig;
+		
+		Point nodeFigTopLeft = getBounds(node).getTopLeft();
+		for(ElkEdge innerEdge : node.getContainedEdges()) {
+			PolylineConnection edgeFig  = createEdgeFig(innerEdge);
+			edgeFig.getPoints().translate(nodeFigTopLeft); //manually translate relative edge coordinates (draw2d doesn't handle this)
+			nodeFig.add(edgeFig);
+		}
+		return nodeFig;
 	}
-
-	private static PolylineConnection createEdge(ElkEdge edge) {
-		ElkEdgeSection section = edge.getSections().getFirst(); //SUS: for non hyperedges only first section is relevant
+	
+	
+	private static final int PORT_X_OFFSET = 9;
+	private static PolylineConnection createEdgeFig(ElkEdge edge) { //manually offset edges as id
+		ElkEdgeSection section = edge.getSections().getFirst(); //for non hyperedges only first section is relevant
 		final PointList points = new PointList();
 		
-		
-		points.addPoint((int) Math.round(section.getStartX()+9), (int) Math.round(section.getStartY()));
+		points.addPoint((int) Math.round(section.getStartX()+PORT_X_OFFSET), (int) Math.round(section.getStartY()));
 		EList<ElkBendPoint> bendPoints =  section.getBendPoints();
 		for(int i = 1; i < bendPoints.size()-1; i++) { //drop first leads to cleaner edge starts
 			points.addPoint((int) Math.round(bendPoints.get(i).getX()), (int) Math.round(bendPoints.get(i).getY()));
 		}
-		points.addPoint((int) Math.round(section.getEndX()-9), (int) Math.round(section.getEndY())); 
-		
+		points.addPoint((int) Math.round(section.getEndX()-PORT_X_OFFSET), (int) Math.round(section.getEndY())); 
 
 		final PolylineConnection edgeFigure = new PolylineConnection();
 		edgeFigure.setPoints(points);
@@ -68,62 +83,14 @@ public class EFGRenderer {
 		return edgeFigure;
 	}
 
-	/*private PolylineConnection createCustomEdge(ElkEdge edge) {
-		ElkPort source = (ElkPort) edge.getSources().getFirst();
-		ElkPort target = (ElkPort) edge.getTargets().getFirst();
-
-		final PointList points = new PointList();
-		points.addPoint(
-				(int) Math.round(source.getX() + source.getWidth()),
-				(int) Math.round(source.getY() + source.getHeight() / 2));
-		points.addPoint(
-				(int) Math.round(target.getX()),
-				(int) Math.round(target.getY() + target.getHeight() / 2));
-
-		final PolylineConnection edgeFigure = new PolylineConnection();
-		edgeFigure.setPoints(points);
-		edgeFigure.setForegroundColor(ColorConstants.darkGray);
-		edgeFigure.setLineWidth(2);
-
-		final PolygonDecoration arrowHead = new PolygonDecoration();
-		arrowHead.setTemplate(PolygonDecoration.TRIANGLE_TIP);
-		edgeFigure.setTargetDecoration(arrowHead);
-		return edgeFigure;
-	}*/
-	
-	private static Figure buildNodeFig(ElkNode node) {
-
-		final Figure nodeFig = new Figure();
-		nodeFig.setLayoutManager(new XYLayout());
-		nodeFig.setOpaque(true);
-		nodeFig.setBackgroundColor(ColorConstants.white);
-		nodeFig.setBorder(new LineBorder(ColorConstants.black, 1));
-		nodeFig.setClippingStrategy(LARGE_CLIP);
-		
-		for (ElkLabel label : node.getLabels()) {
-			Figure labelFig = createLabelFigure(label);
-			nodeFig.add(labelFig, getBounds(label));
-		}
-		for (ElkPort port : node.getPorts()) {
-			Figure portFig = createPortFigure();
-			nodeFig.add(portFig, getBounds(port));
-		}
-		for(ElkEdge innerEdge : node.getContainedEdges()) {
-			nodeFig.add(createEdge(innerEdge));
-		}
-		return nodeFig;
-	}
-
-	
-
-	public static Figure createPortFigure() {
+	private static Figure createPortFig() {
 		Ellipse figure = new Ellipse();
 		figure.setOpaque(true);
 		figure.setBackgroundColor(ColorConstants.black);
 		return figure;
 	}
 
-	public static Figure createLabelFigure(ElkLabel label) {
+	private static Figure createLabelFig(ElkLabel label) {
 		Label labelFig = new Label(label.getText());
 		return labelFig;
 	}
@@ -135,4 +102,5 @@ public class EFGRenderer {
 		int height = (int) Math.round(shape.getHeight());
 		return new Rectangle(x, y, width, height);
 	}
+	
 }
