@@ -33,6 +33,16 @@ public class EFGRenderer {
 		nodeFig.setOpaque(true);
 		nodeFig.setBackgroundColor(ColorConstants.white);
 		
+		Point nodeFigTopLeft = getBounds(node).getTopLeft();
+		for(ElkEdge innerEdge : node.getContainedEdges()) {
+			PolylineConnection edgeFig  = createEdgeFig(innerEdge);
+			edgeFig.getPoints().translate(nodeFigTopLeft); //manually translate relative edge coordinates (draw2d doesn't handle this)
+			nodeFig.add(edgeFig);
+		}
+		for(ElkNode childNode : node.getChildren()) {
+			Figure childNodeFig = buildNodeFig(childNode);
+			nodeFig.add(childNodeFig, getBounds(childNode));
+		}
 		if(node.getParent()  != null) { //skip drawing of root container
 			nodeFig.setBorder(new LineBorder(ColorConstants.black, 1));
 			for (ElkLabel label : node.getLabels()) {
@@ -40,21 +50,11 @@ public class EFGRenderer {
 				nodeFig.add(labelFig, getBounds(label));
 			}
 			for (ElkPort port : node.getPorts()) {
-				Figure portFig = createPortFig();
+				Figure portFig = createPortFig(port);
 				nodeFig.add(portFig, getBounds(port));
 			}
 		}
-		for(ElkNode childNode : node.getChildren()) {
-			Figure childNodeFig = buildNodeFig(childNode);
-			nodeFig.add(childNodeFig, getBounds(childNode));
-		}
 		
-		Point nodeFigTopLeft = getBounds(node).getTopLeft();
-		for(ElkEdge innerEdge : node.getContainedEdges()) {
-			PolylineConnection edgeFig  = createEdgeFig(innerEdge);
-			edgeFig.getPoints().translate(nodeFigTopLeft); //manually translate relative edge coordinates (draw2d doesn't handle this)
-			nodeFig.add(edgeFig);
-		}
 		return nodeFig;
 	}
 	
@@ -83,11 +83,17 @@ public class EFGRenderer {
 		return edgeFigure;
 	}
 
-	private static Figure createPortFig() {
-		Ellipse figure = new Ellipse();
-		figure.setOpaque(true);
-		figure.setBackgroundColor(ColorConstants.black);
-		return figure;
+	private static Figure createPortFig(ElkPort port) {
+		Ellipse portFig = new Ellipse();
+		portFig.setLayoutManager(new XYLayout());
+		portFig.setClippingStrategy(LARGE_CLIP);
+		portFig.setOpaque(true);
+		portFig.setBackgroundColor(ColorConstants.black);
+		for(ElkLabel label : port.getLabels()) {
+			Figure labelFig = createLabelFig(label);
+			portFig.add(labelFig, getBounds(label));
+		}
+		return portFig;
 	}
 
 	private static Figure createLabelFig(ElkLabel label) {

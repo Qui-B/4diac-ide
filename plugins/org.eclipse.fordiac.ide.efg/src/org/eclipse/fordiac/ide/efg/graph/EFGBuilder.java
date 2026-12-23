@@ -1,8 +1,6 @@
 package org.eclipse.fordiac.ide.efg.graph;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.eclipse.elk.core.options.CoreOptions;
@@ -56,34 +54,37 @@ public class EFGBuilder {
 	}
 
 	private static ElkNode createFBNode(ElkNode parentNode, BlockFBNetworkElement fbElement) {
-		ElkNode node = ElkGraphUtil.createNode(parentNode); // assign to graph here to ensure inner edges get assigned
-															// correctly
-		ElkGraphUtil.createLabel(fbElement.getName(), node); // label the node
+		ElkNode node = ElkGraphUtil.createNode(parentNode); // assign to graph here to ensure inner edges get assigned  correctly
+		node.setIdentifier(fbElement.getName());
+		ElkGraphUtil.createLabel(fbElement.getName(), node);
 		createPorts(node, fbElement);
-
 		if (fbElement.getType() instanceof CompositeFBType cfb) { // create child nodes of compositefbType
 			populateGraph(node, cfb.getFBNetwork());
 		}
-
 		createInnerEdges(node, fbElement);
 
 		return node;
 	}
 
 	private static void createPorts(ElkNode targetNode, BlockFBNetworkElement fbElement) {
-		EList<Event> eventInputs = fbElement.getTypeInterface().getEventInputs(); // simple block only has one input
-																					// port
-		EList<Event> eventOutputs = fbElement.getTypeInterface().getEventOutputs(); // simple block only has one output
-																					// port
+		var typeIface = fbElement.getTypeInterface();
+		if (typeIface.getEventInputs().isEmpty() || typeIface.getEventOutputs().isEmpty()) {
+			return;
+		}
+		EList<Event> eventInputs = typeIface.getEventInputs();
+		EList<Event> eventOutputs = typeIface.getEventOutputs();
 		for (final Event event : eventInputs) {
 			final ElkPort inputPort = ElkGraphUtil.createPort(targetNode);
 			inputPort.setIdentifier(event.getName());
+			ElkGraphUtil.createLabel(event.getName(), inputPort);
+			//set  port constrains here as it would involve delegating and iterating over the whole fbNetwork in the EFGLayouter
 			inputPort.setProperty(CoreOptions.PORT_SIDE, PortSide.WEST);
 			inputPort.setProperty(CoreOptions.PORT_ALIGNMENT_WEST, PortAlignment.DISTRIBUTED);
 		}
 		for (final Event event : eventOutputs) {
 			final ElkPort outputPort = ElkGraphUtil.createPort(targetNode);
 			outputPort.setIdentifier(event.getName());
+			ElkGraphUtil.createLabel(event.getName(), outputPort);
 			outputPort.setProperty(CoreOptions.PORT_SIDE, PortSide.EAST);
 			outputPort.setProperty(CoreOptions.PORT_ALIGNMENT_EAST, PortAlignment.DISTRIBUTED);
 		}
@@ -96,12 +97,12 @@ public class EFGBuilder {
 			// TODO
 			break;
 		case SimpleFBType sfb: {
-			var iface = fbElement.getTypeInterface();
-			if (iface.getEventInputs().isEmpty() || iface.getEventOutputs().isEmpty()) {
+			var typeIface = fbElement.getTypeInterface();
+			if (typeIface.getEventInputs().isEmpty() || typeIface.getEventOutputs().isEmpty()) {
 				break;
 			}
-			ElkPort source = findPort(node, iface.getEventInputs().get(0).getName());
-			ElkPort target = findPort(node, iface.getEventOutputs().get(0).getName());
+			ElkPort source = findPort(node, typeIface.getEventInputs().get(0).getName());
+			ElkPort target = findPort(node, typeIface.getEventOutputs().get(0).getName());
 			if (source != null && target != null) {
 				ElkGraphUtil.createSimpleEdge(source, target);
 			}
