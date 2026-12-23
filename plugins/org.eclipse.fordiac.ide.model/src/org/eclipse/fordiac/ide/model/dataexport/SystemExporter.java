@@ -106,8 +106,8 @@ public class SystemExporter extends AbstractTypeExporter {
 		final SystemConfiguration systemConfiguration = getType().getSystemConfiguration();
 		if (null != systemConfiguration) {
 			addDevices(systemConfiguration.getDevices());
-			addSegment(systemConfiguration.getSegments());
 			addMapping();
+			addSegment(systemConfiguration.getSegments());
 			addLink(systemConfiguration.getLinks());
 		}
 	}
@@ -166,8 +166,8 @@ public class SystemExporter extends AbstractTypeExporter {
 			addNameTypeCommentAttribute(device, device.getTypeEntry());
 			addXYAttributes(device);
 			addParamsConfig(device.getVarDeclarations());
-			addDeviceAttributes(device);
 			addResources(device.getResource());
+			addDeviceAttributes(device);
 			addEndElement();
 		}
 	}

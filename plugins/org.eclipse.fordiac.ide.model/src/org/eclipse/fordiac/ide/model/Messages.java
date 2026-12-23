@@ -46,6 +46,8 @@ public final class Messages extends NLS {
 	public static String ConnectionAnnotations_DestinationEndpointMissing;
 	public static String ConnectionAnnotations_DuplicateConnection;
 
+	public static String BaseECActionAnnotations_MissingOutputEvent;
+
 	public static String BaseFBTypeAnnotations_UnusedSimpleFBOutputEvent;
 	public static String SimpleECStateAnnotations_EmptyActions;
 
@@ -150,6 +152,8 @@ public final class Messages extends NLS {
 	public static String StructValueConverter_NoValueConverter;
 	public static String TypedElementAnnotations_TypeNotFound;
 	public static String TypedElementAnnotations_TypeNotSet;
+
+	public static String TypedValueConverter_InvalidCharacterLiteral;
 	public static String TypeLibrary_TypeExists;
 	public static String VALIDATOR_ARRAY_MISSES_BRACKETS;
 	public static String VALIDATOR_CONSECUTIVE_UNDERSCORES_ERROR_MESSAGE;

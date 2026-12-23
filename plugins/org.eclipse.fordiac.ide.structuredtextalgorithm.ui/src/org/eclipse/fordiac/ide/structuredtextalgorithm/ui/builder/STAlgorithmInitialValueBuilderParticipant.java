@@ -23,6 +23,7 @@ import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
+import org.eclipse.core.runtime.ILog;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.OperationCanceledException;
 import org.eclipse.core.runtime.Path;
@@ -244,8 +245,8 @@ public class STAlgorithmInitialValueBuilderParticipant implements IXtextBuilderP
 		final List<Issue> issues = new ArrayList<>();
 		final LibraryElement featureType = STCoreUtil.getFeatureType(varDeclaration);
 		try {
-			new TypedValueConverter((DataType) featureType, true).toValue(value);
-		} catch (final Exception e) {
+			new TypedValueConverter((DataType) featureType, true).validate(value);
+		} catch (final Exception _) {
 			validate(varDeclaration.getValue(), delta, typeUsageCollector, variableUsageValidator, issues, context);
 			issues.replaceAll(issue -> ValidationUtil.convertToModelIssue(issue, varDeclaration.getValue()));
 		}
@@ -290,8 +291,8 @@ public class STAlgorithmInitialValueBuilderParticipant implements IXtextBuilderP
 
 		final List<Issue> issues = new ArrayList<>();
 		try {
-			new TypedValueConverter(featureType, attribute.getAttributeDeclaration() != null).toValue(value);
-		} catch (final Exception e) {
+			new TypedValueConverter(featureType, attribute.getAttributeDeclaration() != null).validate(value);
+		} catch (final Exception _) {
 			validate(attribute, delta, typeUsageCollector, variableUsageValidator, issues, context);
 			issues.replaceAll(issue -> ValidationUtil.convertToModelIssue(issue, attribute,
 					LibraryElementPackage.Literals.ATTRIBUTE__VALUE));
@@ -376,7 +377,13 @@ public class STAlgorithmInitialValueBuilderParticipant implements IXtextBuilderP
 		final String fragment = LibraryElementXtextResource
 				.toExternalFragment(element.eResource().getURIFragment(element));
 		final URI uri = delta.getUri().appendQuery(fragment);
-		final Resource resource = context.getResourceSet().getResource(uri, true);
+		Resource resource = context.getResourceSet().getResource(uri, false);
+		if (resource == null) {
+			// STCoreToBeBuiltComputerContribution should add all relevant sub-element URIs,
+			// so the Xtext builder should already load them for us
+			ILog.get().warn("Missing resource in builder participant for " + uri); //$NON-NLS-1$
+			resource = context.getResourceSet().getResource(uri, true);
+		}
 		if (resource instanceof final XtextResource xtextResource) {
 			EcoreUtil.resolveAll(xtextResource);
 			final IResourceValidator validator = xtextResource.getResourceServiceProvider().getResourceValidator();
@@ -386,8 +393,6 @@ public class STAlgorithmInitialValueBuilderParticipant implements IXtextBuilderP
 			typeUsageCollector.collectUsedTypes(resource.getContents().getFirst());
 			variableUsageValidator.addReferences(resource.getContents().getFirst());
 		}
-		resource.unload();
-		context.getResourceSet().getResources().remove(resource);
 	}
 
 	protected void createMarkers(final IFile file, final String type, final List<Issue> issues,

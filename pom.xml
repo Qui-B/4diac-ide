@@ -19,7 +19,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>org.eclipse.fordiac</groupId>
 	<artifactId>parent</artifactId>
-	<version>3.4.0-SNAPSHOT</version>
+	<version>3.5.0-SNAPSHOT</version>
 	<packaging>pom</packaging>
 	<name>Eclipse 4diac IDE Parent Project</name>
 	<modules>
@@ -35,18 +35,19 @@
 		<maven.compiler.target>25</maven.compiler.target>
 		<maven.compiler.release/>
 		<tycho.version>5.0.4</tycho.version>  <!-- when updating this version also update .mvn/extensions.xml -->
-		<sonar-maven-plugin.version>5.8.0.7211</sonar-maven-plugin.version>
+		<tycho.scmUrl>scm:git:https://github.com/eclipse-4diac/4diac-ide.git</tycho.scmUrl>		
+		<sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
 		<sonar.exclusions>**/src-gen/**/*,**/xtend-gen/**/*</sonar.exclusions>
 		<sonar.projectName>Eclipse 4diac</sonar.projectName>
 		<sonar.java.source>25</sonar.java.source>
 		<sonar.java.binaries>${project.build.outputDirectory}</sonar.java.binaries>
 		<sonar.organization>eclipse</sonar.organization>
 		<org.eclipse.justj.jre.repository>https://download.eclipse.org/justj/jres/25/updates/release/25.0.5.v20261124-1128</org.eclipse.justj.jre.repository>
-		<xtend-version>2.44.0</xtend-version>
-		<xtend-maven-plugin.version>2.44.0</xtend-maven-plugin.version>
+		<xtend-version>2.45.0</xtend-version>
+		<xtend-maven-plugin.version>2.45.0</xtend-maven-plugin.version>
 		<xtend-java-version>25</xtend-java-version>
-		<eclipse.cbi.version>1.5.7</eclipse.cbi.version>
-		<build-helper-maven-plugin.version>3.6.2</build-helper-maven-plugin.version>
+		<eclipse.cbi.version>1.5.8</eclipse.cbi.version>
+		<build-helper-maven-plugin.version>3.9.0</build-helper-maven-plugin.version>
 		<maven-resources-plugin-version>3.5.0</maven-resources-plugin-version>
 		<maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
 		<maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
@@ -128,7 +129,7 @@
 						<artifact>
 							<groupId>org.eclipse.fordiac</groupId>
 							<artifactId>org.eclipse.fordiac.ide.target</artifactId>
-							<version>3.4.0-SNAPSHOT</version>
+							<version>3.5.0-SNAPSHOT</version>
 						</artifact>
 					</target>
 					
@@ -162,6 +163,65 @@
 				<groupId>org.eclipse.tycho</groupId>
 				<artifactId>tycho-versions-plugin</artifactId>
 				<version>${tycho.version}</version>
+			</plugin>
+			<plugin>
+				<?m2e ignore?>
+				<groupId>org.eclipse.tycho</groupId>
+				<artifactId>tycho-packaging-plugin</artifactId>
+				<version>${tycho.version}</version>
+				<configuration>
+					<timestampProvider>jgit</timestampProvider>
+					<jgit.dirtyWorkingTree>warning</jgit.dirtyWorkingTree>
+					<jgit.ignore>
+						pom.xml
+						.gitignore
+						*.md
+					</jgit.ignore>
+					<sourceReferences>
+						<generate>true</generate>
+					</sourceReferences>
+					<archive>
+						<addMavenDescriptor>false</addMavenDescriptor>
+					</archive>
+				</configuration>
+				<dependencies>
+					<dependency>
+						<groupId>org.eclipse.tycho.extras</groupId>
+						<artifactId>tycho-sourceref-jgit</artifactId>
+						<version>${tycho.version}</version>
+					</dependency>
+					<dependency>
+						<groupId>org.eclipse.tycho</groupId>
+						<artifactId>tycho-buildtimestamp-jgit</artifactId>
+						<version>${tycho.version}</version>
+					</dependency>
+				</dependencies>
+			</plugin>
+			<plugin>
+				<groupId>org.eclipse.tycho.extras</groupId>
+				<artifactId>tycho-p2-extras-plugin</artifactId>
+				<version>${tycho.version}</version>
+				<executions>
+					<execution>
+						<id>compare-attached-artifacts-with-release</id>
+						<phase>verify</phase>
+						<goals>
+							<goal>compare-version-with-baselines</goal>
+						</goals>
+						<configuration>
+							<baselines>
+								<baseline>https://download.eclipse.org/4diac/updates/latest/</baseline>
+							</baselines>
+							<comparator>zip</comparator>
+							<ignoredPatterns>
+								<pattern>META-INF/ECLIPSE_.RSA</pattern>
+								<pattern>META-INF/ECLIPSE_.SF</pattern>
+								<pattern>META-INF/CODESIGN.RSA</pattern>
+								<pattern>META-INF/CODESIGN.SF</pattern>
+							</ignoredPatterns>
+						</configuration>
+					</execution>
+				</executions>
 			</plugin>
 			<plugin>
 				<groupId>org.eclipse.tycho</groupId>

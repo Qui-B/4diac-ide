@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
 
 import org.eclipse.fordiac.ide.model.Messages;
 import org.eclipse.fordiac.ide.model.data.AnyBitType;
+import org.eclipse.fordiac.ide.model.data.AnyCharType;
 import org.eclipse.fordiac.ide.model.data.AnyDateType;
 import org.eclipse.fordiac.ide.model.data.AnyDurationType;
 import org.eclipse.fordiac.ide.model.data.AnyNumType;
@@ -32,7 +33,9 @@ import org.eclipse.fordiac.ide.model.data.DataType;
 import org.eclipse.fordiac.ide.model.data.DateAndTimeType;
 import org.eclipse.fordiac.ide.model.data.DateType;
 import org.eclipse.fordiac.ide.model.data.DintType;
+import org.eclipse.fordiac.ide.model.data.DirectlyDerivedType;
 import org.eclipse.fordiac.ide.model.data.DwordType;
+import org.eclipse.fordiac.ide.model.data.EnumeratedType;
 import org.eclipse.fordiac.ide.model.data.IntType;
 import org.eclipse.fordiac.ide.model.data.LdateType;
 import org.eclipse.fordiac.ide.model.data.LdtType;
@@ -69,7 +72,7 @@ public final class TypedValueConverter implements ValueConverter<Object> {
 			ElementaryTypes.LDATE_AND_TIME);
 
 	private static final String TYPE_PREFIX_FORMAT = "%s#%s"; //$NON-NLS-1$
-	private static final Pattern TYPE_PREFIX_PATTERN = Pattern.compile("\\G([_a-zA-Z][a-zA-Z_0-9:]*+)#"); //$NON-NLS-1$
+	private static final Pattern TYPE_PREFIX_PATTERN = Pattern.compile("\\G(?:([_a-zA-Z][a-zA-Z_0-9:]*+)#)?"); //$NON-NLS-1$
 
 	private static final String TIME_SHORT_FORM = "T"; //$NON-NLS-1$
 	private static final String LTIME_SHORT_FORM = "LT"; //$NON-NLS-1$
@@ -119,10 +122,31 @@ public final class TypedValueConverter implements ValueConverter<Object> {
 	}
 
 	public TypedValue toTypedValue(final String string) throws IllegalArgumentException {
+		final ParsedPrefix parsed = parsePrefix(string);
+		final ValueConverter<?> delegate = getValueConverter(parsed.type());
+		return new TypedValue(parsed.type(),
+				checkValue(parsed.type(), string, delegate.toValue(parsed.value()), strict));
+	}
+
+	@Override
+	public void validate(final String string) throws IllegalArgumentException {
+		final ParsedPrefix parsed = parsePrefix(string);
+		final ValueConverter<?> delegate = getValueConverter(parsed.type());
+		if (needsValue(parsed.type())) {
+			checkValue(parsed.type(), string, delegate.toValue(parsed.value()), strict);
+		} else {
+			delegate.validate(parsed.value());
+		}
+	}
+
+	private record ParsedPrefix(DataType type, String value) {
+	}
+
+	private ParsedPrefix parsePrefix(final String string) {
 		String value = string;
 		DataType valueType = type;
 		final Matcher matcher = TYPE_PREFIX_PATTERN.matcher(string);
-		if (matcher.lookingAt()) {
+		if (matcher.lookingAt() && matcher.group(1) != null) {
 			valueType = getTypeFromPrefix(matcher.group(1));
 			if (!type.isAssignableFrom(valueType)) {
 				throw new IllegalArgumentException(
@@ -130,12 +154,11 @@ public final class TypedValueConverter implements ValueConverter<Object> {
 								valueType.getName(), type.getName()));
 			}
 			value = string.substring(matcher.end());
-		} else if (isTypePrefixRequired(type)) {
+		} else if (isTypePrefixRequired(type, strict)) {
 			throw new IllegalArgumentException(
 					MessageFormat.format(Messages.VALIDATOR_DatatypeRequiresTypeSpecifier, type.getName()));
 		}
-		final ValueConverter<?> delegate = getValueConverter(valueType);
-		return new TypedValue(valueType, checkValue(valueType, string, delegate.toValue(value), strict));
+		return new ParsedPrefix(valueType, value);
 	}
 
 	@Override
@@ -146,20 +169,37 @@ public final class TypedValueConverter implements ValueConverter<Object> {
 
 	public TypedValue toTypedValue(final Scanner scanner)
 			throws IllegalArgumentException, NoSuchElementException, IllegalStateException {
+		final DataType valueType = parsePrefix(scanner);
+		final ValueConverter<?> delegate = getValueConverter(valueType);
+		return new TypedValue(valueType, checkValue(valueType, "<scanner>", delegate.toValue(scanner), strict)); //$NON-NLS-1$
+	}
+
+	@Override
+	public void validate(final Scanner scanner)
+			throws IllegalArgumentException, NoSuchElementException, IllegalStateException {
+		final DataType valueType = parsePrefix(scanner);
+		final ValueConverter<?> delegate = getValueConverter(valueType);
+		if (needsValue(valueType)) {
+			checkValue(valueType, "<scanner>", delegate.toValue(scanner), strict); //$NON-NLS-1$
+		} else {
+			delegate.validate(scanner);
+		}
+	}
+
+	protected DataType parsePrefix(final Scanner scanner) {
 		DataType valueType = type;
-		if (scanner.findWithinHorizon(TYPE_PREFIX_PATTERN, 0) != null) {
+		if (ValueConverter.skipOptional(scanner, TYPE_PREFIX_PATTERN)) {
 			valueType = getTypeFromPrefix(scanner.match().group(1));
 			if (!type.isAssignableFrom(valueType)) {
 				throw new IllegalArgumentException(
 						MessageFormat.format(Messages.VALIDATOR_LITERAL_TYPE_INCOMPATIBLE_WITH_INPUT_TYPE,
 								valueType.getName(), type.getName()));
 			}
-		} else if (isTypePrefixRequired(type)) {
+		} else if (isTypePrefixRequired(type, strict)) {
 			throw new IllegalArgumentException(
 					MessageFormat.format(Messages.VALIDATOR_DatatypeRequiresTypeSpecifier, type.getName()));
 		}
-		final ValueConverter<?> delegate = getValueConverter(valueType);
-		return new TypedValue(valueType, checkValue(valueType, "<scanner>", delegate.toValue(scanner), strict)); //$NON-NLS-1$
+		return valueType;
 	}
 
 	@SuppressWarnings("unchecked")
@@ -192,35 +232,23 @@ public final class TypedValueConverter implements ValueConverter<Object> {
 	}
 
 	private static String getPrefixFromType(final DataType type) throws IllegalArgumentException {
-		if (type instanceof TimeType) {
-			return TIME_SHORT_FORM;
-		}
-		if (type instanceof LtimeType) {
-			return LTIME_SHORT_FORM;
-		}
-		if (type instanceof DateType) {
-			return DATE_SHORT_FORM;
-		}
-		if (type instanceof LdateType) {
-			return LDATE_SHORT_FORM;
-		}
-		if (type instanceof TimeOfDayType) {
-			return TIME_OF_DAY_SHORT_FORM;
-		}
-		if (type instanceof LtodType) {
-			return LTIME_OF_DAY_SHORT_FORM;
-		}
-		if (type instanceof DateAndTimeType) {
-			return DATE_AND_TIME_SHORT_FORM;
-		}
-		if (type instanceof LdtType) {
-			return LDATE_AND_TIME_SHORT_FORM;
-		}
-		return ""; //$NON-NLS-1$
+		return switch (type) {
+		case final TimeType _ -> TIME_SHORT_FORM;
+		case final LtimeType _ -> LTIME_SHORT_FORM;
+		case final DateType _ -> DATE_SHORT_FORM;
+		case final LdateType _ -> LDATE_SHORT_FORM;
+		case final TimeOfDayType _ -> TIME_OF_DAY_SHORT_FORM;
+		case final LtodType _ -> LTIME_OF_DAY_SHORT_FORM;
+		case final DateAndTimeType _ -> DATE_AND_TIME_SHORT_FORM;
+		case final LdtType _ -> LDATE_AND_TIME_SHORT_FORM;
+		case final DirectlyDerivedType derived -> getPrefixFromType(derived.getBaseType());
+		case final EnumeratedType _ -> PackageNameHelper.getFullTypeName(type);
+		case null, default -> ""; //$NON-NLS-1$
+		};
 	}
 
-	private static ValueConverter<?> getValueConverter(final DataType type) throws IllegalArgumentException {
-		final ValueConverter<?> valueConverter = ValueConverterFactory.createValueConverter(type);
+	private ValueConverter<?> getValueConverter(final DataType type) throws IllegalArgumentException {
+		final ValueConverter<?> valueConverter = ValueConverterFactory.createValueConverter(type, strict);
 		if (valueConverter == null) {
 			throw new IllegalArgumentException(
 					MessageFormat.format(Messages.VALIDATOR_TypeNotSupported, type.getName()));
@@ -228,81 +256,90 @@ public final class TypedValueConverter implements ValueConverter<Object> {
 		return valueConverter;
 	}
 
-	private static boolean isTypePrefixRequired(final DataType type) {
-		return IecTypes.GenericTypes.isAnyType(type) || type instanceof AnyDurationType || type instanceof AnyDateType;
+	private static boolean isTypePrefixRequired(final DataType type, final boolean strict) {
+		return switch (type) {
+		case null -> false;
+		case final AnyDurationType _,final AnyDateType _ -> true;
+		case final DirectlyDerivedType derivedType -> isTypePrefixRequired(derivedType.getBaseType(), strict);
+		case final EnumeratedType _ -> strict;
+		default -> IecTypes.GenericTypes.isAnyType(type);
+		};
+	}
+
+	private static boolean needsValue(final DataType type) {
+		return switch (type) {
+		case final AnyNumType _,final AnyBitType _,final AnyCharType _ -> true;
+		case final DirectlyDerivedType derivedType -> needsValue(derivedType.getBaseType());
+		case null, default -> false;
+		};
 	}
 
 	private static Object checkValue(final DataType type, final String string, final Object value,
 			final boolean strict) {
-		if ((type instanceof AnyNumType || type instanceof AnyBitType) && !isNumericValueValid(type, value, strict)) {
+		return switch (type) {
+		case final AnyNumType _,final AnyBitType _ when !isNumericValueValid(type, value, strict) ->
 			throw new IllegalArgumentException(MessageFormat.format(Messages.VALIDATOR_INVALID_NUMBER_LITERAL, string));
-		}
-		return value;
+		case final AnyCharType _ when !isCharValueValid(value) -> throw new IllegalArgumentException(
+				MessageFormat.format(Messages.TypedValueConverter_InvalidCharacterLiteral, string));
+		case final DirectlyDerivedType derivedType -> checkValue(derivedType.getBaseType(), string, value, strict);
+		case null, default -> value;
+		};
+	}
+
+	private static boolean isCharValueValid(final Object value) {
+		return switch (value) {
+		case final String string -> string.length() == 1;
+		case null, default -> false;
+		};
 	}
 
 	private static boolean isNumericValueValid(final DataType type, final Object value, final boolean strict) {
-		if (value instanceof Boolean) {
-			return type instanceof BoolType;
-		}
-		if (value instanceof Double) {
-			return type instanceof RealType || type instanceof LrealType;
-		}
-		if (value instanceof final BigDecimal bigDecimal) {
-			if (type instanceof RealType) {
-				return Float.isFinite(bigDecimal.floatValue());
-			}
-			if (type instanceof LrealType) {
-				return Double.isFinite(bigDecimal.doubleValue());
-			}
-		}
-		if (value instanceof final BigInteger bigInteger) {
-			if (type instanceof RealType && !strict) {
-				return Float.isFinite(bigInteger.floatValue());
-			}
-			if (type instanceof LrealType && !strict) {
-				return Double.isFinite(bigInteger.doubleValue());
-			}
-			if (type instanceof SintType) {
-				return checkRange(bigInteger, Byte.MIN_VALUE, Byte.MAX_VALUE);
-			}
-			if (type instanceof IntType) {
-				return checkRange(bigInteger, Short.MIN_VALUE, Short.MAX_VALUE);
-			}
-			if (type instanceof DintType) {
-				return checkRange(bigInteger, Integer.MIN_VALUE, Integer.MAX_VALUE);
-			}
-			if (type instanceof LintType) {
-				return checkRange(bigInteger, Long.MIN_VALUE, Long.MAX_VALUE);
-			}
-			if (type instanceof UsintType) {
-				return checkRangeUnsigned(bigInteger, BigInteger.valueOf(0xffL));
-			}
-			if (type instanceof UintType) {
-				return checkRangeUnsigned(bigInteger, BigInteger.valueOf(0xffffL));
-			}
-			if (type instanceof UdintType) {
-				return checkRangeUnsigned(bigInteger, BigInteger.valueOf(0xffffffffL));
-			}
-			if (type instanceof UlintType) {
-				return checkRangeUnsigned(bigInteger, new BigInteger("ffffffffffffffff", 16)); //$NON-NLS-1$
-			}
-			if (type instanceof BoolType) {
-				return checkRangeUnsigned(bigInteger, BigInteger.ONE);
-			}
-			if (type instanceof ByteType) {
-				return checkRangeUnsigned(bigInteger, BigInteger.valueOf(0xffL));
-			}
-			if (type instanceof WordType) {
-				return checkRangeUnsigned(bigInteger, BigInteger.valueOf(0xffffL));
-			}
-			if (type instanceof DwordType) {
-				return checkRangeUnsigned(bigInteger, BigInteger.valueOf(0xffffffffL));
-			}
-			if (type instanceof LwordType) {
-				return checkRangeUnsigned(bigInteger, new BigInteger("ffffffffffffffff", 16)); //$NON-NLS-1$
-			}
-		}
-		return false;
+		return switch (value) {
+		case final Boolean _ -> type instanceof BoolType;
+		case final Double doubleValue -> isDoubleValueValid(type, doubleValue, strict);
+		case final BigDecimal bigDecimal -> isBigDecimalValueValid(type, bigDecimal);
+		case final BigInteger bigInteger -> isBigIntegerValueValid(type, bigInteger, strict);
+		case null, default -> false;
+		};
+	}
+
+	private static boolean isDoubleValueValid(final DataType type, final Double value, final boolean strict) {
+		return switch (type) {
+		case final RealType _ when !strict -> Float.isFinite(value.floatValue()) || value.isInfinite() || value.isNaN();
+		case final LrealType _ when !strict -> true;
+		case final RealType _ -> Float.isFinite(value.floatValue());
+		case final LrealType _ -> Double.isFinite(value.doubleValue());
+		case null, default -> false;
+		};
+	}
+
+	protected static boolean isBigDecimalValueValid(final DataType type, final BigDecimal value) {
+		return switch (type) {
+		case final RealType _ -> Float.isFinite(value.floatValue());
+		case final LrealType _ -> Double.isFinite(value.doubleValue());
+		case null, default -> false;
+		};
+	}
+
+	protected static boolean isBigIntegerValueValid(final DataType type, final BigInteger value, final boolean strict) {
+		return switch (type) {
+		case final RealType _ when !strict -> Float.isFinite(value.floatValue());
+		case final LrealType _ when !strict -> Double.isFinite(value.doubleValue());
+		case final SintType _ -> checkRange(value, Byte.MIN_VALUE, Byte.MAX_VALUE);
+		case final IntType _ -> checkRange(value, Short.MIN_VALUE, Short.MAX_VALUE);
+		case final DintType _ -> checkRange(value, Integer.MIN_VALUE, Integer.MAX_VALUE);
+		case final LintType _ -> checkRange(value, Long.MIN_VALUE, Long.MAX_VALUE);
+		case final UsintType _ -> checkRangeUnsigned(value, BigInteger.valueOf(0xffL));
+		case final UintType _ -> checkRangeUnsigned(value, BigInteger.valueOf(0xffffL));
+		case final UdintType _ -> checkRangeUnsigned(value, BigInteger.valueOf(0xffffffffL));
+		case final UlintType _ -> checkRangeUnsigned(value, new BigInteger("ffffffffffffffff", 16)); //$NON-NLS-1$
+		case final BoolType _ -> checkRangeUnsigned(value, BigInteger.ONE);
+		case final ByteType _ -> checkRangeUnsigned(value, BigInteger.valueOf(0xffL));
+		case final WordType _ -> checkRangeUnsigned(value, BigInteger.valueOf(0xffffL));
+		case final DwordType _ -> checkRangeUnsigned(value, BigInteger.valueOf(0xffffffffL));
+		case final LwordType _ -> checkRangeUnsigned(value, new BigInteger("ffffffffffffffff", 16)); //$NON-NLS-1$
+		case null, default -> false;
+		};
 	}
 
 	private static boolean checkRange(final BigInteger value, final long lower, final long upper) {

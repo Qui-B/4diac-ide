@@ -16,6 +16,8 @@
  */
 package org.eclipse.fordiac.ide.model.libraryElement;
 
+import java.util.Map;
+import org.eclipse.emf.common.util.DiagnosticChain;
 import org.eclipse.emf.ecore.EObject;
 
 /**
@@ -27,7 +29,7 @@ import org.eclipse.emf.ecore.EObject;
  * The following features are supported:
  * </p>
  * <ul>
- *   <li>{@link org.eclipse.fordiac.ide.model.libraryElement.BaseECAction#getOutput <em>Output</em>}</li>
+ *   <li>{@link org.eclipse.fordiac.ide.model.libraryElement.BaseECAction#getOutputName <em>Output Name</em>}</li>
  *   <li>{@link org.eclipse.fordiac.ide.model.libraryElement.BaseECAction#getAlgorithm <em>Algorithm</em>}</li>
  * </ul>
  *
@@ -37,26 +39,42 @@ import org.eclipse.emf.ecore.EObject;
  */
 public interface BaseECAction extends EObject {
 	/**
-	 * Returns the value of the '<em><b>Output</b></em>' reference.
+	 * Returns the value of the '<em><b>Output Name</b></em>' attribute.
 	 * <!-- begin-user-doc -->
 	 * <!-- end-user-doc -->
-	 * @return the value of the '<em>Output</em>' reference.
-	 * @see #setOutput(Event)
-	 * @see org.eclipse.fordiac.ide.model.libraryElement.LibraryElementPackage#getBaseECAction_Output()
-	 * @model resolveProxies="false"
+	 * @return the value of the '<em>Output Name</em>' attribute.
+	 * @see #setOutputName(String)
+	 * @see org.eclipse.fordiac.ide.model.libraryElement.LibraryElementPackage#getBaseECAction_OutputName()
+	 * @model dataType="org.eclipse.emf.ecore.xml.type.String"
+	 * @generated
+	 */
+	String getOutputName();
+
+	/**
+	 * Sets the value of the '{@link org.eclipse.fordiac.ide.model.libraryElement.BaseECAction#getOutputName <em>Output Name</em>}' attribute.
+	 * <!-- begin-user-doc -->
+	 * <!-- end-user-doc -->
+	 * @param value the new value of the '<em>Output Name</em>' attribute.
+	 * @see #getOutputName()
+	 * @generated
+	 */
+	void setOutputName(String value);
+
+	/**
+	 * <!-- begin-user-doc -->
+	 * <!-- end-user-doc -->
+	 * @model kind="operation"
 	 * @generated
 	 */
 	Event getOutput();
 
 	/**
-	 * Sets the value of the '{@link org.eclipse.fordiac.ide.model.libraryElement.BaseECAction#getOutput <em>Output</em>}' reference.
 	 * <!-- begin-user-doc -->
 	 * <!-- end-user-doc -->
-	 * @param value the new value of the '<em>Output</em>' reference.
-	 * @see #getOutput()
+	 * @model
 	 * @generated
 	 */
-	void setOutput(Event value);
+	void setOutput(Event event);
 
 	/**
 	 * Returns the value of the '<em><b>Algorithm</b></em>' attribute.
@@ -79,5 +97,21 @@ public interface BaseECAction extends EObject {
 	 * @generated
 	 */
 	void setAlgorithm(String value);
+
+	/**
+	 * <!-- begin-user-doc -->
+	 * <!-- end-user-doc -->
+	 * @model kind="operation"
+	 * @generated
+	 */
+	BaseECState<?> getECState();
+
+	/**
+	 * <!-- begin-user-doc -->
+	 * <!-- end-user-doc -->
+	 * @model annotation="http://www.eclipse.org/emf/2002/Ecore invariant='true'"
+	 * @generated
+	 */
+	boolean validateOutputEvent(DiagnosticChain diagnostics, Map<Object, Object> context);
 
 } // BaseECAction
