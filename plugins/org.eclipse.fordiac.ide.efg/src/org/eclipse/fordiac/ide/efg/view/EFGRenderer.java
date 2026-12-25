@@ -1,5 +1,7 @@
 package org.eclipse.fordiac.ide.efg.view;
 
+import java.util.ArrayList;
+
 import org.eclipse.draw2d.ColorConstants;
 import org.eclipse.draw2d.Ellipse;
 import org.eclipse.draw2d.Figure;
@@ -34,25 +36,46 @@ public class EFGRenderer {
 		nodeFig.setBackgroundColor(ColorConstants.white);
 		
 		Point nodeFigTopLeft = getBounds(node).getTopLeft();
-		for(ElkEdge innerEdge : node.getContainedEdges()) {
-			PolylineConnection edgeFig  = createEdgeFig(innerEdge);
-			edgeFig.getPoints().translate(nodeFigTopLeft); //manually translate relative edge coordinates (draw2d doesn't handle this)
-			nodeFig.add(edgeFig);
-		}
-		for(ElkNode childNode : node.getChildren()) {
-			Figure childNodeFig = buildNodeFig(childNode);
-			nodeFig.add(childNodeFig, getBounds(childNode));
-		}
-		if(node.getParent()  != null) { //skip drawing of root container
+		if(node.getParent()  != null) { //skip border drawing of root container
 			nodeFig.setBorder(new LineBorder(ColorConstants.black, 1));
 			for (ElkLabel label : node.getLabels()) {
 				Figure labelFig = createLabelFig(label);
 				nodeFig.add(labelFig, getBounds(label));
 			}
-			for (ElkPort port : node.getPorts()) {
-				Figure portFig = createPortFig(port);
-				nodeFig.add(portFig, getBounds(port));
+			
+		}
+		//seperate inner from outher edges to ensure inner edges to ensure:
+		//-inner edges are draw after the childnodes so the childnodes don't obscure them
+		//-outher edges are draw before child nodes so port labels sit over outher edges
+		ArrayList<ElkEdge> childInnerEdges = new ArrayList<>(); 
+		ArrayList<ElkEdge> childFBEdges = new ArrayList<>();
+		for(ElkEdge containedEdge : node.getContainedEdges()) {
+			if(isInnerEdge(containedEdge)) {
+				childInnerEdges.add(containedEdge);
 			}
+			else {
+				childFBEdges.add(containedEdge);
+			}
+		}
+		
+		for(ElkEdge childFBEdge : childFBEdges) {
+			PolylineConnection edgeFig  = createEdgeFig(childFBEdge);
+			edgeFig.getPoints().translate(nodeFigTopLeft); //manually translate relative edge coordinates (draw2d doesn't handle this)
+			nodeFig.add(edgeFig);
+		}
+		
+		for(ElkNode childNode : node.getChildren()) {
+			Figure childNodeFig = buildNodeFig(childNode);
+			nodeFig.add(childNodeFig, getBounds(childNode));
+		}
+		for(ElkEdge innerEdge : childInnerEdges) {
+			PolylineConnection edgeFig  = createEdgeFig(innerEdge);
+			edgeFig.getPoints().translate(nodeFigTopLeft); //manually translate relative edge coordinates (draw2d doesn't handle this)
+			nodeFig.add(edgeFig);
+		}
+		for (ElkPort port : node.getPorts()) { //draw ports last to enusre their label is over the edges
+			Figure portFig = createPortFig(port);
+			nodeFig.add(portFig, getBounds(port));
 		}
 		
 		return nodeFig;
@@ -107,6 +130,17 @@ public class EFGRenderer {
 		int width = (int) Math.round(shape.getWidth());
 		int height = (int) Math.round(shape.getHeight());
 		return new Rectangle(x, y, width, height);
+	}
+	
+	private static boolean isInnerEdge(ElkEdge edge) { //determines if an edge goes from the input port to the output port of the same fb and is therefore an inner edge
+		ElkShape srcShape = edge.getSources().getFirst();
+		ElkShape dstShape = edge.getTargets().getFirst();
+		if(srcShape instanceof ElkPort srcPort && dstShape instanceof ElkPort dstPort) {
+			if(srcPort.getParent().equals(dstPort.getParent())) {
+				return true;
+			}
+		}
+		return false;
 	}
 	
 }

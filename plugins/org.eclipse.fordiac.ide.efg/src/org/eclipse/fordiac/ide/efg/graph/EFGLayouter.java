@@ -34,8 +34,9 @@ public class EFGLayouter {
 		node.setProperty(CoreOptions.NODE_LABELS_PLACEMENT,NodeLabelPlacement.outsideTopCenter());
 		
 		node.setProperty(CoreOptions.PORT_CONSTRAINTS, PortConstraints.FIXED_SIDE);
-		node.setProperty(CoreOptions.SPACING_LABEL_PORT_HORIZONTAL, -2.0);
-		node.setProperty(CoreOptions.SPACING_LABEL_PORT_VERTICAL, -2.0);
+		//node.setProperty(CoreOptions.SPACING_LABEL_PORT_HORIZONTAL, -2.0);
+		//node.setProperty(CoreOptions.SPACING_LABEL_PORT_VERTICAL, -2.0);
+		node.setProperty(CoreOptions.PORT_LABELS_PLACEMENT, EnumSet.of(PortLabelPlacement.OUTSIDE));
 		
 		node.setProperty(CoreOptions.INSIDE_SELF_LOOPS_ACTIVATE, true);
 		
@@ -69,7 +70,7 @@ public class EFGLayouter {
 		port.setHeight(PORT_SIZE);
 		port.setProperty(CoreOptions.PORT_ANCHOR, new KVector(PORT_SIZE / 2.0, PORT_SIZE / 2.0));
 		port.setProperty(CoreOptions.PORT_BORDER_OFFSET,  PORT_OFFSET);
-		port.setProperty(CoreOptions.PORT_LABELS_PLACEMENT, EnumSet.of(PortLabelPlacement.ALWAYS_SAME_SIDE));
+		
 		for (ElkLabel label : port.getLabels()) {
 			setLabelConstraints(label);
 		}
